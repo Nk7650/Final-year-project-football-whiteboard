@@ -339,9 +339,43 @@ def test_layout_tips_popout_reorder_dock(page):
     page.reload()
     assert page.evaluate("[...document.querySelectorAll('#tabbar button[data-tab]')].map(b=>b.dataset.tab)")[0] == "replay"
     # side dock
-    page.click("#dockBtn")
+    page.click("#dockBtn"); page.click("#dockBtn")          # bottom -> bubbles -> side
     assert page.evaluate("document.body.classList.contains('dock-side')")
     assert page.locator("#tabbar").bounding_box()["x"] > 1000
     page.click("#dockBtn")
     assert not page.evaluate("document.body.classList.contains('dock-side')")
+    assert not page.errors
+
+
+def test_multiple_boards_bubbles_and_dock_cycle(page):
+    page.once("dialog", lambda d: d.accept())
+    # boards: add, edit, switch back and the first board keeps its own state
+    assert page.evaluate("tlBoards.count()") == 1
+    page.evaluate("document.querySelector('#hs0').textContent")
+    before = page.evaluate("players.slice(0,22).map(p=>[Math.round(p.x),Math.round(p.y)])")
+    page.click("#boardBar .badd")
+    assert page.evaluate("tlBoards.count()") == 2 and page.evaluate("tlBoards.active()") == 1
+    page.evaluate("players[3].x = 12; players[3].y = 12")
+    page.locator("#boardBar .bchip").nth(0).locator("span").first.click()
+    assert page.evaluate("players.slice(0,22).map(p=>[Math.round(p.x),Math.round(p.y)])") == before
+    page.locator("#boardBar .bchip").nth(1).locator("span").first.click()
+    assert round(page.evaluate("players[3].x")) == 12
+    # duplicate then pin a picture
+    page.locator("#boardBar .bchip").nth(1).locator("button").nth(1).click()
+    assert page.evaluate("tlBoards.count()") == 3
+    page.locator("#boardBar .bchip").nth(0).locator("button").nth(0).click()
+    assert page.is_visible(".card.pin canvas")
+    # bubbles: shrink a card to a circle and reopen it with a click
+    page.click("#tabbar button[data-tab=analysis]")
+    page.locator("#heatCard .minbtn").click()
+    w = page.locator("#heatCard").bounding_box()["width"]
+    assert w < 60
+    page.locator("#heatCard").click()
+    assert page.locator("#heatCard").bounding_box()["width"] > 200
+    # dock cycles bottom -> bubbles -> side -> bottom
+    cls = lambda: page.evaluate("document.body.className")
+    page.click("#dockBtn"); assert "dock-bubble" in cls()
+    assert page.locator("#tabbar button[data-tab=moves]").bounding_box()["width"] < 50
+    page.click("#dockBtn"); assert "dock-side" in cls()
+    page.click("#dockBtn"); assert "dock-" not in cls()
     assert not page.errors

@@ -132,6 +132,24 @@ details summary{cursor:pointer;color:var(--mute);font-size:11px;letter-spacing:.
 .mbox p,.mbox li{font-size:13.5px;line-height:1.55;color:var(--text)}.mbox ul{margin:4px 0;padding-left:20px}
 .mbox kbd{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
 .mtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+/* ---- multiple boards, bubbles ---- */
+#boardBar{flex-basis:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:2px}
+.bchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 4px 3px 10px;font-size:12.5px;cursor:pointer}
+.bchip:hover{border-color:var(--accent)}.bchip.on{background:linear-gradient(180deg,#ff3b63,#b30f2c);border-color:#ff8fa5;box-shadow:var(--glow);color:#fff}
+.bchip button{width:20px;height:20px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:inherit;font-size:11px;line-height:1;padding:0}
+.bchip button:hover{background:rgba(255,255,255,.3)}
+.bchip input{background:transparent;border:0;color:inherit;font:inherit;width:90px;outline:1px solid var(--accent);border-radius:4px}
+#boardBar .badd{border-radius:999px;padding:4px 12px}
+.card.pin{width:330px;resize:none}.card.pin canvas{width:100%;border-radius:8px;background:#12542b;display:block}.card.pin h3{cursor:move}
+.card.float.bubble{width:46px!important;height:46px!important;min-width:0;max-height:46px;border-radius:50%;padding:0;overflow:hidden;resize:none;cursor:pointer;display:grid!important;place-items:center;background:linear-gradient(180deg,#ff3b63,#b30f2c);border-color:#ff8fa5;box-shadow:var(--glow),0 6px 18px rgba(0,0,0,.6)}
+.card.float.bubble>*{display:none!important}.card.float.bubble::before{content:attr(data-ico);font-size:18px;font-weight:700;color:#fff}
+.card.float.bubble:hover{transform:scale(1.12)}
+body.dock-bubble #tabbar{gap:6px;padding:5px;border-radius:999px}
+body.dock-bubble #tabbar button{width:40px;height:40px;padding:0;border-radius:50%;justify-content:center;font-size:0;gap:0;opacity:.85}
+body.dock-bubble #tabbar button svg{width:20px;height:20px}
+body.dock-bubble #tabbar button.on{width:auto;min-width:92px;height:44px;border-radius:999px;padding:0 14px;flex-direction:row;font-size:11.5px;gap:6px;opacity:1}
+body.dock-bubble #tabbar .ind{display:none}
+body.dock-bubble #tabbar #dockBtn{width:34px;height:34px;align-self:center}
 /* ---- layout: side dock, pop-out panels, help tips ---- */
 #tabbar button[draggable=true]{cursor:grab}#tabbar button.dragging{opacity:.4}
 #tabbar #dockBtn{width:46px;padding:7px 2px;flex:none}
@@ -257,6 +275,7 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
   <button id="png" class="hbtn">Snapshot PNG</button>
   <button id="presentBtn" class="hbtn">Present</button>
   <input type="file" id="file" accept=".json" hidden>
+  <div id="boardBar" aria-label="Boards"></div>
 </header>
 
 <main>
@@ -482,7 +501,7 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
   <button data-tab="players" aria-label="Players and cards"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>Players</button>
   <button data-tab="analysis" aria-label="Heatmap and analysis"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analysis</button>
   <button data-tab="replay" aria-label="Replay and plan"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Replay<i class="dot"></i></button>
-  <button id="dockBtn" aria-label="Move the tab bar to the side or the bottom" title="Move tabs to the side / bottom"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Dock</button>
+  <button id="dockBtn" aria-label="Move the tab bar to the side or the bottom" title="Change tab layout: bottom bar, bubbles, side rail"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Dock</button>
 </nav>
 <div id="tipPop" role="tooltip"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -526,10 +545,13 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 <li><b>Step 2:</b> tap what you can see (centre circle, penalty box, corners...). The little pitch shows where the four spots are. Click them on the video in that order. The magnifier helps you click exactly.</li>
 <li><b>Step 3:</b> blue pitch lines appear on the video. If they sit on the white lines, press <b>Start tracking</b>. If not, drag the numbered dots until they do.</li>
 <li>When it finishes, the board copies the two kit colours, shows how many players are in view, and plays the replay beside the video. Use <b>Swap teams</b> or <b>Flip sides</b> if they are the wrong way round.</li>
-<li>It follows pans and slow zooms, leaves referees out and gives goalkeepers to the right team. It stops at a camera cut. It is experimental, so always check it against the video.</li></ul>
+<li>For the best results run <b>python -m tactics.serve</b> on your computer first (see docs/TRACKING_GUIDE.md). The window then offers <b>Accurate (YOLO helper)</b>, which finds small players and any kit colour. Without it, Quick mode runs in the page.</li>
+<li>Either way it follows pans and slow zooms, leaves referees out and gives goalkeepers to the right team. It stops at a camera cut. It is experimental, so always check it against the video.</li></ul>
 <h4>12. Arrange the page</h4><ul>
 <li><b>Drag the tab icons</b> in the bar to change their order.</li>
-<li><b>Dock</b> (last icon in the bar) moves the tab bar to a slim icon rail on the right side, and back.</li>
+<li><b>Dock</b> (last icon in the bar) cycles the tabs between the full bottom bar, small round bubbles (only the current tab shows its name) and a slim icon rail on the right.</li>
+<li>The <b>&minus;</b> button on a card shrinks it to a small round bubble that stays on screen. Click the bubble to open it again.</li>
+<li><b>Boards:</b> use the board chips under the buttons at the top. <b>+</b> adds a blank board (same teams), the copy button duplicates the current one, double-click a name to rename it, and the pin button floats a picture of that board beside the one you are editing. Only one board is live at a time.</li>
 <li>Every card has a <b>?</b> button (what this card does) and a <b>pop-out</b> button. A popped-out card floats; drag its title to move it and drag the corner to resize. Press the button again to put it back.</li>
 <li>Click the active tab again to hide the side panel and give the pitch more room.</li></ul>
 <h4>Keyboard shortcuts</h4><p><kbd>V</kbd> move, <kbd>R</kbd> run, <kbd>P</kbd> pass, <kbd>H</kbd> shot, <kbd>B</kbd> curve, <kbd>Z</kbd> zone, <kbd>S</kbd> spotlight, <kbd>T</kbd> text, <kbd>E</kbd> erase, <kbd>C</kbd> camera, <kbd>[</kbd> <kbd>]</kbd> speed, <kbd>?</kbd> this help.</p>
@@ -543,6 +565,11 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
     <label>Start (s) <input id="vtStart" type="number" min="0" value="0" style="width:64px"></label>
     <label>Length (s) <input id="vtLen" type="number" min="2" max="120" value="15" style="width:64px"></label>
     <label>Ignore top % <input id="vtTop" type="number" min="0" max="40" value="12" style="width:56px"></label>
+  </div>
+  <div class="vtrow">
+    <label>Detector <select id="vtDet"><option value="fast">Quick (in this page, no install)</option><option value="yolo" disabled>Accurate (YOLO helper)</option></select></label>
+    <label id="vtModelLab" hidden>Model <select id="vtModel"><option value="yolov8n.pt">n: fastest</option><option value="yolov8s.pt">s: balanced</option><option value="yolov8m.pt" selected>m: finds more small players</option></select></label>
+    <span id="vtHelper" class="vthelp" style="margin:0"></span>
   </div>
   <p class="vthelp">Start picks the moment you will mark the pitch on. Pick a clear shot and a stretch of 10 to 20 seconds. "Ignore top" hides the scoreboard so it is not mistaken for a player. Tracking stops at a camera cut (a new angle), so track one continuous shot at a time.</p>
   <div class="vtstep"><b>2</b> Mark four spots on the pitch</div>
@@ -1389,13 +1416,13 @@ function syncVideo(seek) {
   if (playing) vid.play().catch(() => {}); else vid.pause();
 }
 function showVideo(f) {
-  vid.src = URL.createObjectURL(f); vid.hidden = false; sizeAll();
+  vid.src = URL.createObjectURL(f); vid.hidden = false; sizeAll(); vt.file = f;
   $("hint").textContent = track ? "Video loaded. It now plays in step with the tracking replay."
     : "Video loaded. Opening the tracker: click four pitch points to calibrate.";
   if (!track) { if (vid.readyState >= 1) openVT(); else vid.addEventListener("loadedmetadata", openVT, { once: true }); }
 }
 /* ---- in-browser video tracking (experimental) ---- */
-const vt = { pts: [], cancel: { v: false }, busy: false, drag: -1, frame: null, preset: "circle" };
+const vt = { file: null, helper: false, job: null, pts: [], cancel: { v: false }, busy: false, drag: -1, frame: null, preset: "circle" };
 const VT_PRESETS = {
   circle: { label: "Centre circle", f: ["Centre circle: top", "Centre circle: right", "Centre circle: bottom", "Centre circle: left"] },
   halfway: { label: "Halfway line + circle", f: ["Halfway line: top end", "Centre circle: right", "Halfway line: bottom end", "Centre circle: left"] },
@@ -1450,7 +1477,7 @@ async function vtShowFrame() {
 async function openVT() {
   if (!vid.videoWidth) { toast("Could not read that video"); return; }
   const cv = $("vtCv"); cv.width = 1280; cv.height = Math.round(1280 * vid.videoHeight / vid.videoWidth);
-  vt.busy = false; $("vtFill").style.width = "0"; $("vtMsg").textContent = ""; $("vtDlg").hidden = false; await vtShowFrame();
+  vt.busy = false; $("vtFill").style.width = "0"; $("vtMsg").textContent = ""; $("vtDlg").hidden = false; pingHelper(); await vtShowFrame();
 }
 const vtPos = e => { const cv = $("vtCv"), r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * vid.videoWidth, (e.clientY - r.top) / r.height * vid.videoHeight, (e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
 const vtHit = (cx, cy) => { const k = $("vtCv").width / vid.videoWidth; return vt.pts.findIndex(p => Math.hypot(p[0] * k - cx, p[1] * k - cy) < 16); };
@@ -1469,17 +1496,42 @@ $("vtReset").onclick = () => { vt.pts = []; vtDraw(); };
 $("vtSet").onchange = () => { vt.pts = []; vtDraw(); };
 document.querySelectorAll("#vtDlg .vtpt").forEach(s => s.addEventListener("change", vtDraw));
 $("vtStart").onchange = vtShowFrame;
-$("vtCancel").onclick = () => { vt.cancel.v = true; $("vtDlg").hidden = true; };
+const helperBase = () => location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8765";
+async function pingHelper() {
+  const el = $("vtHelper"), opt = $("vtDet").querySelector('option[value="yolo"]'); vt.helper = false; opt.disabled = true;
+  try { const r = await fetch(helperBase() + "/api/ping", { cache: "no-store" }), j = await r.json();
+    if (j.ok && j.yolo) { vt.helper = true; opt.disabled = false; $("vtDet").value = "yolo"; el.textContent = "YOLO helper found on your computer. It is the more accurate option."; }
+    else el.textContent = "Helper is running but YOLO is not installed: pip install -r requirements.txt";
+  } catch (_) { el.innerHTML = "For accurate tracking run <code>python -m tactics.serve</code> on your computer, then reopen this window. Quick mode works without it, but is rougher on small players."; }
+  $("vtModelLab").hidden = $("vtDet").value !== "yolo";
+}
+$("vtDet").onchange = () => { $("vtModelLab").hidden = $("vtDet").value !== "yolo"; };
+$("vtCancel").onclick = () => { vt.cancel.v = true; if (vt.job) fetch(helperBase() + "/api/cancel/" + vt.job, { method: "POST" }).catch(() => {}); $("vtDlg").hidden = true; };
+async function runHelper(names, o) {
+  const params = { clicks: vt.pts, features: names, camera: o.camera, start: o.start, length: o.length, fps: 10, ignoreTop: o.ignoreTop, model: $("vtModel").value };
+  $("vtMsg").textContent = "Sending the video to the helper on your computer...";
+  const r = await fetch(helperBase() + "/api/track", { method: "POST", headers: { "X-Params": JSON.stringify(params) }, body: vt.file });
+  const j0 = await r.json(); if (!j0.job) throw new Error(j0.error || "Helper refused the job"); vt.job = j0.job;
+  for (;;) {
+    if (vt.cancel.v) throw new Error("Cancelled");
+    await new Promise(res => setTimeout(res, 700));
+    const j = await (await fetch(helperBase() + "/api/job/" + vt.job, { cache: "no-store" })).json();
+    $("vtFill").style.width = Math.round((j.progress || 0) * 100) + "%"; $("vtMsg").textContent = j.message || "";
+    if (j.state === "done") { vt.job = null; return j.result; }
+    if (j.state === "error") { vt.job = null; throw new Error(j.message); }
+  }
+}
 $("vtGo").onclick = async () => {
   vt.busy = true; vt.cancel = { v: false }; $("vtGo").disabled = true; $("vtMsg").textContent = "";
   try {
     const custom = $("vtSet").value === "custom", cam = $("vtCam").value;
-    const d = await VT.run(vid, vt.pts, { set: custom ? "pitch" : $("vtSet").value, points: custom ? vtNames() : null, camera: cam, detector: "colour", ignoreTop: (+$("vtTop").value || 0) / 100,
-      start: +$("vtStart").value || 0, length: +$("vtLen").value || 15, cancel: vt.cancel,
-      onProgress: (p, m) => { $("vtFill").style.width = Math.round(p * 100) + "%"; $("vtMsg").textContent = m; } });
+    const o = { camera: cam, ignoreTop: (+$("vtTop").value || 0) / 100, start: +$("vtStart").value || 0, length: +$("vtLen").value || 15 };
+    const FN = { pitch: VT_PRESETS.corners.f, left: VT_PRESETS.leftbox.f, right: VT_PRESETS.rightbox.f };
+    const d = $("vtDet").value === "yolo" && vt.helper && vt.file ? await runHelper(custom ? vtNames() : FN[$("vtSet").value], o)
+      : await VT.run(vid, vt.pts, { set: custom ? "pitch" : $("vtSet").value, points: custom ? vtNames() : null, camera: cam, detector: "colour", ignoreTop: o.ignoreTop,
+        start: o.start, length: o.length, cancel: vt.cancel, onProgress: (p, m) => { $("vtFill").style.width = Math.round(p * 100) + "%"; $("vtMsg").textContent = m; } });
     $("vtFill").style.width = "100%"; useTrack(d); $("vtDlg").hidden = true;
     const st = d.stats;
-    if (d.kits[0] && d.kits[1]) { C.home = d.kits[0]; C.away = d.kits[1]; $("c0").value = C.home; $("c1").value = C.away; kits3(); }   // match the board's kits to the video
     toast("Tracked " + st.tracks[0] + " + " + st.tracks[1] + " player tracks; kit colours copied; ball in " + st.ballFrames + " frames");
     $("hint").textContent = "Tracked in your browser (experimental). Up to " + st.maxOnScreen[0] + " + " + st.maxOnScreen[1] + " players in view; " + st.referees + " referee track(s) left out, " + st.keepers + " keeper(s) assigned."
       + (st.cutAt != null ? " Stopped at a camera cut near " + st.cutAt + " s: run again from there to continue." : "") + (st.weakCameraFrames > 3 ? " Camera motion was hard to follow in " + st.weakCameraFrames + " frames." : "") + " Use Swap teams / Flip sides if needed."; sync(); draw();
@@ -1529,16 +1581,34 @@ const pick = kind => {
   $("file").click();
 };
 const download = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
-$("save").onclick = () => download(new Blob([JSON.stringify({
-  version: 5, log: matchLog, votes, clock: { sec: mc.sec, extra: mc.extra, half: mc.half, a1: +$("add1").value, a2: +$("add2").value }, size: SIZE, segs, frameNames, prof: prof.map(a => a.map(o => { const { _img, ...r } = o; return r; })), frames, players: snap().slice(0, 22), ann, ball, names, teams: { n: [tname(0), tname(1)], c: [C.home, C.away], f: [$("fh").value, $("fa").value] } })], { type: "application/json" }), "tactics-board.json");
+function boardData() {
+  return {
+  version: 5, log: matchLog, votes, clock: { sec: mc.sec, extra: mc.extra, half: mc.half, a1: +$("add1").value, a2: +$("add2").value }, size: SIZE, segs, frameNames, prof: prof.map(a => a.map(o => { const { _img, ...r } = o; return r; })), frames, players: snap().slice(0, 22), ann, ball, names, teams: { n: [tname(0), tname(1)], c: [C.home, C.away], f: [$("fh").value, $("fa").value] } };
+}
+$("save").onclick = () => download(new Blob([JSON.stringify(boardData())], { type: "application/json" }), "tactics-board.json");
 $("load").onclick = () => pick("board");
 $("loadTrack").onclick = () => pick("track");
 $("loadPlan").onclick = () => pick("plan");
 $("planOff").oninput = () => { computeMoments(); draw(); };
 $("thr").oninput = () => { computeMoments(); draw(); };
+function applyBoard(d) {
+  if (d.size && d.size !== SIZE) { SIZE = d.size; $("size").value = SIZE; populateForms(); if (S3.ok) S3.setArea(Motion.area(SIZE)); }
+  matchLog = d.log || []; votes = d.votes || {}; if (d.clock) { Object.assign(mc, { sec: d.clock.sec || 0, extra: d.clock.extra || 0, half: d.clock.half || 1, run: false }); $("add1").value = d.clock.a1 || 0; $("add2").value = d.clock.a2 || 0; } renderScore(); clockUI();
+  segs = d.segs || []; frameNames = d.frameNames || []; if (d.prof) d.prof.forEach((a, t) => a.forEach((o, i) => { prof[t][i] = o || {}; })); kfVersion++;
+  frames = d.frames || []; syncSegs(); (d.players || []).forEach(([x, y], k) => { players[k].x = x; players[k].y = y; }); cur = -1;
+  ann = d.ann || []; if (d.ball) ball = d.ball;
+  if (d.names) d.names.forEach((a, t) => a.forEach((s, i) => names[t][i] = s));
+  if (d.teams) {
+    d.teams.n.forEach((s, t) => $("n" + t).value = s);
+    C.home = d.teams.c[0]; C.away = d.teams.c[1]; $("c0").value = C.home; $("c1").value = C.away;
+    $("fh").value = d.teams.f[0]; $("fa").value = d.teams.f[1];
+  }
+  chips(); lineup(); pushLabels(); kits3(); markPaths();
+}
 function useTrack(d) {
   if (!d.frames || !d.frames.length || !d.frames[0].players) throw new Error("Not a tracking file");
   track = d; u = 0; playing = false; setPlayLabel(); for (const id of ["back", "swap", "flip"]) $(id).hidden = false;
+  if (d.kits && /^#[0-9a-f]{6}$/i.test(d.kits[0] || "") && /^#[0-9a-f]{6}$/i.test(d.kits[1] || "")) { C.home = d.kits[0]; C.away = d.kits[1]; $("c0").value = C.home; $("c1").value = C.away; kits3(); }   // kit colours found in the video
 }
 $("file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1555,18 +1625,7 @@ $("file").onchange = async e => {
     } else if (mode === "track") {
       useTrack(d); $("hint").textContent = "Tracking replay: " + d.frames.length + " frames at " + d.fps + " fps.";
     } else {
-      if (d.size && d.size !== SIZE) { SIZE = d.size; $("size").value = SIZE; populateForms(); if (S3.ok) S3.setArea(Motion.area(SIZE)); }
-      matchLog = d.log || []; votes = d.votes || {}; if (d.clock) { Object.assign(mc, { sec: d.clock.sec || 0, extra: d.clock.extra || 0, half: d.clock.half || 1, run: false }); $("add1").value = d.clock.a1 || 0; $("add2").value = d.clock.a2 || 0; } renderScore(); clockUI();
-      segs = d.segs || []; frameNames = d.frameNames || []; if (d.prof) d.prof.forEach((a, t) => a.forEach((o, i) => { prof[t][i] = o || {}; })); kfVersion++;
-      frames = d.frames || []; syncSegs(); (d.players || []).forEach(([x, y], k) => { players[k].x = x; players[k].y = y; }); cur = -1;
-      ann = d.ann || []; if (d.ball) ball = d.ball;
-      if (d.names) d.names.forEach((a, t) => a.forEach((s, i) => names[t][i] = s));
-      if (d.teams) {
-        d.teams.n.forEach((s, t) => $("n" + t).value = s);
-        C.home = d.teams.c[0]; C.away = d.teams.c[1]; $("c0").value = C.home; $("c1").value = C.away;
-        $("fh").value = d.teams.f[0]; $("fa").value = d.teams.f[1];
-      }
-      chips(); lineup(); pushLabels(); kits3(); markPaths();
+      applyBoard(d);
     }
     computeMoments(); sync(); draw();
   } catch (err) { $("hint").textContent = "Could not load that file: " + err.message; }
@@ -2266,9 +2325,10 @@ window.addEventListener("resize", moveInd); setTimeout(moveInd, 50);
   });
   window.tlMoveTab = (name, toIndex) => { const t = tabs(), b = t.find(x => x.dataset.tab === name); if (!b) return; const ref = t.filter(x => x !== b)[toIndex]; bar.insertBefore(b, ref || $("dockBtn")); saveOrder(); moveInd(); };   // used by tests
   // 2. side dock
-  const setDock = side => { document.body.classList.toggle("dock-side", !!side); LS("tl_dock", side ? "side" : "bottom"); setTimeout(() => { moveInd(); if (S3.ok && mode3d) S3.resize(); else if (!mode3d) sizeAll(); }, 30); };
-  $("dockBtn").onclick = () => { const side = !document.body.classList.contains("dock-side"); setDock(side); toast(side ? "Tabs docked to the side. Press the bottom icon of the rail to move them back." : "Tabs back at the bottom."); };
-  if (LS("tl_dock") === "side") setDock(true);
+  const setDock = m => { m = m === true ? "side" : m === false ? "bottom" : m; document.body.classList.toggle("dock-side", m === "side"); document.body.classList.toggle("dock-bubble", m === "bubble"); LS("tl_dock", m); setTimeout(() => { moveInd(); if (S3.ok && mode3d) S3.resize(); else if (!mode3d) sizeAll(); }, 30); };
+  const cycle = { bottom: "bubble", bubble: "side", side: "bottom" }, say = { bubble: "Tabs shrunk to bubbles: only the current tab shows its name.", side: "Tabs docked to a slim rail on the right.", bottom: "Tabs back to the full bottom bar." };
+  $("dockBtn").onclick = () => { const cur = document.body.classList.contains("dock-side") ? "side" : document.body.classList.contains("dock-bubble") ? "bubble" : "bottom", nx = cycle[cur]; setDock(nx); toast(say[nx] + " Press the Dock icon to change again."); };
+  if (["side", "bubble"].includes(LS("tl_dock"))) setDock(LS("tl_dock"));
   // 3. per-card help + pop-out
   const TIPS = {
     "match": ["Match setup", "Pick team colours, names and formations. Tap a formation to preview it. 'Players per side' changes the team size. Drag players on the pitch to move them."],
@@ -2295,24 +2355,83 @@ window.addEventListener("resize", moveInd); setTimeout(moveInd, 50);
     const box = document.createElement("span"); box.className = "ctools";
     const q = document.createElement("button"); q.className = "tipbtn"; q.textContent = "?"; q.title = "What does this card do?"; q.setAttribute("aria-label", "Help for " + t[0]);
     const pop = document.createElement("button"); pop.className = "popbtn"; pop.textContent = "⧉"; pop.title = "Pop out (drag it anywhere). Press again to put it back."; pop.setAttribute("aria-label", "Pop out " + t[0]);
-    box.append(q, pop); h.append(box);
+    const mini = document.createElement("button"); mini.className = "minbtn"; mini.textContent = "\u2212"; mini.title = "Shrink to a small bubble"; mini.setAttribute("aria-label", "Shrink " + t[0] + " to a bubble");
+    card.dataset.ico = t[0].trim()[0].toUpperCase(); box.append(q, mini, pop); h.append(box);
     q.onclick = e => { e.stopPropagation(); if (tipFor === card) { hideTip(); return; } tipFor = card; tip.innerHTML = "<b>" + t[0] + "</b>" + t[1] + '<br><a id="tipMore">Full tutorial</a>'; tip.style.display = "block";
       const r = q.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - 316, r.left - 250)) + "px"; tip.style.top = Math.min(innerHeight - 160, r.bottom + 8) + "px"; $("tipMore").onclick = () => { hideTip(); toggleHelp(true); }; };
     let home = null;
     pop.onclick = e => {
       e.stopPropagation(); hideTip();
-      if (card.classList.contains("float")) { card.classList.remove("float"); card.style.left = card.style.top = card.style.width = card.style.height = ""; if (home) { home.replaceWith(card); home = null; } pop.classList.remove("on"); floats--; return; }
+      if (card.classList.contains("float")) { card.classList.remove("float", "bubble"); card.style.left = card.style.top = card.style.width = card.style.height = ""; if (home) { home.replaceWith(card); home = null; } pop.classList.remove("on"); floats--; return; }
       home = document.createComment("card-home"); card.replaceWith(home); document.body.append(card);
       const r = home.parentNode ? { left: innerWidth - 380 } : { left: 100 }; card.classList.add("float"); card.style.left = Math.max(60, r.left - floats * 28) + "px"; card.style.top = 110 + floats * 34 + "px"; card.style.zIndex = ++zTop; pop.classList.add("on"); floats++;
       toast("Popped out. Drag the title to move it, drag the corner to resize, press again to dock it.");
     };
+    const bubbleSlot = () => { const n = document.querySelectorAll(".card.float.bubble").length; return [14, innerHeight - 150 - n * 54]; };
+    const toBubble = on => {
+      if (on) { card._pos = [card.style.left, card.style.top]; const [x, y] = bubbleSlot(); card.classList.add("bubble"); card.style.left = x + "px"; card.style.top = Math.max(60, y) + "px"; card.title = t[0] + " (click to open)"; }
+      else { card.classList.remove("bubble"); if (card._pos) { card.style.left = card._pos[0]; card.style.top = card._pos[1]; } card.title = ""; }
+    };
+    mini.onclick = e => { e.stopPropagation(); hideTip(); if (!card.classList.contains("float")) { pop.click(); } toBubble(!card.classList.contains("bubble")); if (card.classList.contains("bubble")) toast("Shrunk to a bubble. Click it to open, drag it to move it."); };
+    card.addEventListener("pointerup", e => { if (card.classList.contains("bubble") && !card._moved) toBubble(false); card._moved = false; });
+    card.addEventListener("pointerdown", e => { if (card.classList.contains("bubble")) { card._moved = false; const ox = e.clientX - card.offsetLeft, oy = e.clientY - card.offsetTop, sx = e.clientX, sy = e.clientY; card.setPointerCapture(e.pointerId); card.style.zIndex = ++zTop;
+      const mv = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) card._moved = true; if (card._moved) { card.style.left = Math.max(0, Math.min(innerWidth - 50, ev.clientX - ox)) + "px"; card.style.top = Math.max(0, Math.min(innerHeight - 50, ev.clientY - oy)) + "px"; } };
+      const up = () => { card.removeEventListener("pointermove", mv); card.removeEventListener("pointerup", up); }; card.addEventListener("pointermove", mv); card.addEventListener("pointerup", up); } });
     h.addEventListener("pointerdown", e => {
-      if (!card.classList.contains("float") || e.target.closest(".ctools")) return;
+      if (!card.classList.contains("float") || card.classList.contains("bubble") || e.target.closest(".ctools")) return;
       card.style.zIndex = ++zTop; const ox = e.clientX - card.offsetLeft, oy = e.clientY - card.offsetTop; h.setPointerCapture(e.pointerId);
       const mv = ev => { card.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + "px"; card.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + "px"; };
       const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); }; h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up);
     });
   });
+})();
+
+
+/* ===================== multiple boards (one live at a time) ===================== */
+(function boardsUI() {
+  const boards = [{ name: "Board 1", data: null, thumb: null }], bar = $("boardBar"), pins = new Map(); let bi = 0, n = 1;
+  function thumb() {                                   // small top-down picture of the board: pitch, players, ball
+    const c = document.createElement("canvas"); c.width = 420; c.height = 272; const x = c.getContext("2d"), k = 4;
+    x.fillStyle = "#12542b"; x.fillRect(0, 0, 420, 272); x.strokeStyle = "#ffffffcc"; x.lineWidth = 2; x.strokeRect(6, 6, 408, 260); x.beginPath(); x.moveTo(210, 6); x.lineTo(210, 266); x.stroke(); x.beginPath(); x.arc(210, 136, 36, 0, 7); x.stroke();
+    const sx = 408 / 105, sy = 260 / 68;
+    (ann || []).forEach(a => { try { const pts = a.pts || a.p || []; if (pts.length > 1) { x.strokeStyle = "#ffffff99"; x.beginPath(); pts.forEach((p, i) => { const X = 6 + (p.x ?? p[0]) * sx, Y = 6 + (p.y ?? p[1]) * sy; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); } } catch (_) {} });
+    players.slice(0, 22).forEach(p => { x.fillStyle = p.team ? C.away : C.home; x.strokeStyle = "#000"; x.lineWidth = 1.5; x.beginPath(); x.arc(6 + p.x * sx, 6 + p.y * sy, 7, 0, 7); x.fill(); x.stroke(); });
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(6 + ball.x * sx, 6 + ball.y * sy, 4, 0, 7); x.fill(); return c;
+  }
+  const snap = () => { boards[bi].data = boardData(); boards[bi].thumb = thumb(); };
+  function pinCard(i) {
+    if (pins.has(i)) { pins.get(i).remove(); pins.delete(i); render(); return; }
+    const card = document.createElement("div"); card.className = "card float pin"; card.style.left = Math.max(60, innerWidth - 700 + pins.size * 30) + "px"; card.style.top = 120 + pins.size * 34 + "px"; card.style.zIndex = 50;
+    card.innerHTML = '<h3><span class="pt"></span><span class="ctools"><button title="Refresh picture">↻</button><button title="Close">×</button></span></h3><canvas width="420" height="272"></canvas>';
+    document.body.append(card); pins.set(i, card);
+    const draw = () => { const b = boards[i]; if (!b) return; if (i === bi) { b.thumb = thumb(); } card.querySelector(".pt").textContent = "Pinned: " + b.name; if (b.thumb) card.querySelector("canvas").getContext("2d").drawImage(b.thumb, 0, 0); }; card._draw = draw; draw();
+    const [rf, cl] = card.querySelectorAll(".ctools button"); rf.onclick = draw; cl.onclick = () => { card.remove(); pins.delete(i); render(); };
+    const h = card.querySelector("h3"); h.addEventListener("pointerdown", e => { if (e.target.closest(".ctools")) return; const ox = e.clientX - card.offsetLeft, oy = e.clientY - card.offsetTop; h.setPointerCapture(e.pointerId); const mv = ev => { card.style.left = Math.max(0, ev.clientX - ox) + "px"; card.style.top = Math.max(0, ev.clientY - oy) + "px"; }; const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); }; h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); });
+    render();
+  }
+  function go(i) {
+    if (i === bi || !boards[i]) return; snap(); bi = i; const b = boards[i];
+    playing = false; setPlayLabel();
+    if (b.data) applyBoard(b.data); else { clearBoard(); b.data = null; }
+    computeMoments(); sync(); draw(); chips(); lineup(); pushLabels(); kits3(); pins.forEach(c => c._draw && c._draw()); render(); toast("Switched to " + b.name);
+  }
+  function render() {
+    bar.innerHTML = "";
+    boards.forEach((b, i) => {
+      const chip = document.createElement("span"); chip.className = "bchip" + (i === bi ? " on" : ""); chip.dataset.i = i; chip.setAttribute("role", "button"); chip.title = "Switch to " + b.name + " (double-click to rename)";
+      const label = document.createElement("span"); label.textContent = b.name; chip.append(label);
+      const mk = (txt, title, fn) => { const bt = document.createElement("button"); bt.textContent = txt; bt.title = title; bt.setAttribute("aria-label", title + " " + b.name); bt.onclick = e => { e.stopPropagation(); fn(); }; chip.append(bt); };
+      mk("📌", "Pin a picture of", () => { if (i === bi) snap(); pinCard(i); });
+      mk("⧉", "Duplicate", () => { snap(); boards.splice(i + 1, 0, { name: b.name + " copy", data: JSON.parse(JSON.stringify(boards[i].data)), thumb: boards[i].thumb }); if (i < bi) bi++; go(i + 1); });
+      if (boards.length > 1) mk("×", "Close", () => { if (!confirm("Close " + b.name + "? Its changes will be lost.")) return; const was = i === bi; if (pins.has(i)) { pins.get(i).remove(); pins.delete(i); } boards.splice(i, 1); if (was) { bi = Math.min(i, boards.length - 1); const nb = boards[bi]; if (nb.data) applyBoard(nb.data); else clearBoard(); computeMoments(); sync(); draw(); chips(); lineup(); pushLabels(); kits3(); } else if (i < bi) bi--; render(); });
+      chip.onclick = () => go(i);
+      chip.ondblclick = () => { const inp = document.createElement("input"); inp.value = b.name; label.replaceWith(inp); inp.focus(); inp.select(); const done = () => { b.name = inp.value.trim() || b.name; render(); }; inp.onblur = done; inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); e.stopPropagation(); }; };
+      bar.append(chip);
+    });
+    const add = document.createElement("button"); add.className = "hbtn badd"; add.textContent = "+ Board"; add.title = "New blank board (same teams)"; add.onclick = () => { snap(); boards.push({ name: "Board " + (++n), data: null, thumb: null }); go(boards.length - 1); }; bar.append(add);
+  }
+  window.tlBoards = { count: () => boards.length, active: () => bi, go };
+  render();
 })();
 
 renderScore(); clockUI(); drawFvis();

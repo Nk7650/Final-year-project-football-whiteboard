@@ -55,7 +55,8 @@ Amateur and university teams plan tactics on whiteboards and review matches by r
 | Key-moment flags with evidence sentences (`tactics.compare`) | Done, unit-tested |
 | Tracking accuracy evaluator (`tactics.evaluate`) | Done, unit-tested |
 | Video pipeline (YOLO + ByteTrack, homography, kit-colour teams) | Written; **not yet validated on real footage** |
-| In-browser video tracker (`web/videotrack.js`: 4-click calibration, background subtraction, colour teams) | Experimental; tested on a **synthetic clip only**, not on real footage |
+| In-browser video tracker (`web/videotrack.js`: calibration, camera pan/zoom, colour detection, teams) | Experimental; tested on **made-up clips only** |
+| YOLO tracker + local helper (`tactics/video_tracker.py`, `tactics/serve.py`) | Checked on one real frame with simulated camera motion; **accuracy not yet measured** |
 | Annotation helper for ground truth | Not started (next priority) |
 | Expert validation and usability study | Waiting on ethics approval |
 
@@ -79,7 +80,7 @@ pip install -r requirements.txt
 python -m tactics.compare data/sample-plan.json data/sample-tracking.json --team 0 --metric back_line --threshold 4 --min-duration 1.5
 ```
 
-**Video only, in the browser:** choose an MP4 (fixed or panning camera) in *Load tracking / video*, click four pitch features you can see (centre circle, box corners, spots, pitch corners), press *Start tracking*. It builds the same tracking data as the Python pipeline, in your browser, with no upload. Players standing still for most of the clip can be missed and the ball is not tracked. Experimental. It also follows camera pans and tries to find the ball. Full guide to both methods, and how the Python pipeline works step by step: [docs/TRACKING_GUIDE.md](docs/TRACKING_GUIDE.md).
+**Video only, in the browser:** choose an MP4 (fixed or panning camera) in *Load tracking / video*, click four pitch features you can see (centre circle, box corners, spots, pitch corners), press *Start tracking*. It builds the same tracking data as the Python pipeline, in your browser, with no upload. Players standing still for most of the clip can be missed and the ball is not tracked. Experimental. It also follows camera pans and tries to find the ball. For accurate tracking with YOLO (small players, any kit colour, panning and zooming cameras) run `python -m tactics.serve` and open http://127.0.0.1:8765/ : the tracker window then offers *Accurate (YOLO helper)*. Full guide to both methods, and how the pipeline works step by step: [docs/TRACKING_GUIDE.md](docs/TRACKING_GUIDE.md).
 
 **Video to tracking** (only with footage you are allowed to use; see [docs/ETHICS.md](docs/ETHICS.md)):
 
@@ -93,6 +94,8 @@ python -m tactics.export tracking.json        # readable .txt and .csv for the r
 ```powershell
 python -m tactics.evaluate tracking.json ground_truth.json --gate 2.0 --json results.json
 ```
+
+**Boards:** the chips under the top buttons hold several boards (+ adds a blank one, the copy icon duplicates, double-click renames, the pin shows a picture of another board beside the live one). One board is live at a time.
 
 **Page layout:** drag the tab icons to reorder them, press *Dock* to move the tab bar to a slim icon rail on the side, press the pop-out button on any card to float it (drag the title, resize from the corner), and press **?** on a card for a short guide. Choices are remembered in the browser.
 

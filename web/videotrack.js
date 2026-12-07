@@ -285,12 +285,14 @@
   /* matrix taking a point of the CURRENT frame to the PREVIOUS frame, from cameraMotion output */
   function motionMat(m, w, h) { const cx = w / 2, cy = h / 2, s = m.s; return [1 / s, 0, cx - (cx + m.tx) / s, 0, 1 / s, cy - (cy + m.ty) / s, 0, 0, 1]; }
 
-  function shirtColour(rgba, mask, w, x0, x1, y0, y1, all) {  // median colour of the torso band (foreground pixels; every pixel for green-shirt bodies)
-    const ty0 = Math.round(y0 + (y1 - y0) * 0.14), ty1 = Math.round(y0 + (y1 - y0) * 0.5), R = [], G = [], B = [], qx = Math.round((x1 - x0) * 0.2), xa = all ? x0 + qx : x0, xb = all ? x1 - qx : x1;
-    for (let y = ty0; y <= ty1; y++) for (let x = xa; x <= xb; x++) { const p = y * w + x; if (all || mask[p]) { R.push(rgba[p * 4]); G.push(rgba[p * 4 + 1]); B.push(rgba[p * 4 + 2]); } }
-    if (R.length < 3) return null;
-    const med = a => { a.sort((u, v) => u - v); return a[a.length >> 1]; };
-    return [med(R), med(G), med(B)];
+  function shirtColour(rgba, mask, w, x0, x1, y0, y1, all) {  // kit colour of the torso band: not skin, not dark, the saturated half
+    const ty0 = Math.round(y0 + (y1 - y0) * 0.14), ty1 = Math.round(y0 + (y1 - y0) * 0.5), qx = Math.round((x1 - x0) * 0.2), xa = all ? x0 + qx : x0, xb = all ? x1 - qx : x1, px = [];
+    for (let y = ty0; y <= ty1; y++) for (let x = xa; x <= xb; x++) { const p = y * w + x; if (all || mask[p]) px.push([rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2]]); }
+    if (px.length < 3) return null;
+    const skin = c => c[0] > c[1] + 8 && c[1] > c[2] && c[0] - c[2] > 30 && c[0] > 120 && c[0] < 250 && c[1] > 70 && c[0] - c[1] < 70, dark = c => Math.max(c[0], c[1], c[2]) <= 45;
+    let sel = px.filter(c => !skin(c) && !dark(c)); if (sel.length < px.length * 0.15) sel = px;
+    const ch = c => Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]), mch = median(sel.map(ch)); sel = sel.filter(c => ch(c) >= mch);
+    return [0, 1, 2].map(k => median(sel.map(c => c[k])));
   }
 
   /* ---------- teams ---------- */
@@ -361,11 +363,13 @@
     if (real.length < 2) throw new Error("Players were seen but could not be followed. Try a steadier part of the video, or a shorter length.");
     // teams: two clusters of track colours (weighted by how long each track lasts)
     real.forEach(t => { t.med = trackMedianColour(t); });
-    const km = kmeansW(real.map(t => t.med), real.map(t => t.life), 2);
-    const spread = real.map((t, i) => cdist(t.med, km.cs[km.lab[i]])), sd = median(spread), lim = Math.max(55, 2.4 * sd + 25);
-    real.forEach((t, i) => { t.team = km.lab[i]; t.kind = spread[i] > lim ? "other" : "player"; });
-    const sizeOf = k => real.filter(t => t.team === k && t.kind === "player").reduce((s, t) => s + t.life, 0);
-    if (sizeOf(0) < sizeOf(1)) real.forEach(t => { t.team = 1 - t.team; });         // team 0 = the bigger group in view (stable and simple)
+    const K = real.length >= 5 ? 3 : 2, km = kmeansW(real.map(t => t.med), real.map(t => t.life), K);
+    const wt = km.cs.map((_, i) => real.reduce((s, t, j) => s + (km.lab[j] === i ? t.life : 0), 0)), order = wt.map((v, i) => i).sort((a, b) => wt[b] - wt[a]), main = order.slice(0, 2), teamOf = {};
+    km.cs.forEach((c, i) => {                                                      // two heaviest colour groups are the teams; a small far group is a referee/keeper
+      if (main.includes(i)) { teamOf[i] = [main.indexOf(i), "player"]; return; }
+      const d = main.map(m => cdist(c, km.cs[m])), j = d[0] <= d[1] ? 0 : 1; teamOf[i] = d[j] < 90 ? [j, "player"] : [j, "other"];
+    });
+    real.forEach((t, i) => { [t.team, t.kind] = teamOf[km.lab[i]]; });
     const meanX = k => { const xs = real.filter(t => t.team === k && t.kind === "player").map(t => t.hist.reduce((s, h) => s + h[1], 0) / t.hist.length); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 52.5; };
     let keepers = 0, referees = 0;
     for (const t of real) {
@@ -386,9 +390,9 @@
       t.out = h; t.end = h[h.length - 1][0];
     }
     for (const team of [0, 1]) {
-      const free = new Array(11).fill(-1);
+      const free = new Array(11).fill(-1e9);
       for (const t of keep.filter(q => q.team === team).sort((a, b) => a.first - b.first)) {
-        const slot = free.findIndex(end => end < t.first); if (slot < 0) { dropped[team]++; continue; }
+        const slot = free.findIndex(end => end + 3 < t.first); if (slot < 0) { dropped[team]++; continue; }
         free[slot] = t.end; used[team]++; const id = team * 11 + slot + 1, h = t.out;
         for (let i = 0; i < h.length; i++) {
           frames[h[i][0]].players.push({ id, team, x: r2(h[i][1]), y: r2(h[i][2]) });

@@ -4,12 +4,12 @@ Two ways to turn a match video into player positions. Both end in the same `trac
 
 | | A. In the browser (`web/videotrack.js`) | B. Python pipeline (`tactics/pipeline.py`) |
 |---|---|---|
-| Setup | None. Open `index.html`, load an MP4 | Python, OpenCV, ultralytics (YOLO) |
-| Finds players by | Anything that is not grass in the pitch area (shirt, skin, hair, boots, shorts), size and shape checks; green kits via skin/hair/boots | YOLO neural network (learned person shape) |
-| Camera | Fixed, or moving (follows pan, tilt and slow zoom; stops at a camera cut) | Fixed only (one calibration) |
+| Setup | None. Open `index.html`, load an MP4 | `pip install -r requirements.txt`, then `python -m tactics.serve` |
+| Finds players by | Anything that is not grass in the pitch area (shirt, skin, hair, boots, shorts), size and shape checks; green kits via skin/hair/boots | YOLO neural network (learned person shape), also the ball |
+| Camera | Fixed, or moving (follows pan, tilt and slow zoom; stops at a camera cut) | Same: fixed or moving, stops at a camera cut |
 | Ball | Best effort: small white round blob on grass | Not tracked |
-| Best for | Quick look, game footage, demos | Real fixed-camera match video, the evaluation chapter |
-| Status | Experimental. Tested on a synthetic clip only | Written. **Not yet validated on real footage** |
+| Best for | A quick look, demos, when you cannot install anything | Real match video and the evaluation chapter (more accurate on small players) |
+| Status | Experimental. Tested on made-up clips only | Checked on a real frame with simulated camera motion. **Accuracy not yet measured** |
 
 Neither method is exact. Positions come from pixels, so they carry error from the camera angle, calibration clicks, players overlapping and missed detections. The only way to know how big the error is: annotate frames by hand and run `tactics.evaluate` (section 4). Report those numbers, not claims.
 
@@ -50,37 +50,50 @@ Neither method is exact. Positions come from pixels, so they carry error from th
 
 ---
 
-## 2. Method B: the Python pipeline (understanding it)
+## 2. Method B: YOLO (accurate), and how the pipeline works
 
-Run:
+YOLO is a neural network trained on millions of photos to draw a box round every person. It finds players the colour method cannot, including small and far-away ones, whatever their kit colour. Method B uses it, and it follows a panning, zooming camera.
+
+**Two ways to run it**
+
+1. **From the web page (easiest).** Install once, then start the helper and use the board as normal:
 
 ```powershell
 pip install -r requirements.txt
-python -m tactics.pipeline clip.mp4 --box left --every 5 --out tracking.json
-python -m tactics.export tracking.json
+python -m tactics.serve          # leave this window open, then open http://127.0.0.1:8765/
 ```
 
-`--box left|right` says which penalty area you will click for calibration. `--every 5` processes every 5th frame (about 5 per second for 25 fps video). `--model` picks the YOLO weights (default `yolov8n.pt`, small and fast; a bigger model such as `yolov8m.pt` finds more small players).
+   Load your MP4. The tracker window says "YOLO helper found" and offers **Accurate (YOLO helper)**. The video goes only to this program on your own computer. Pick the three steps as in section 1 and press Start tracking. Progress is shown. The first run downloads the YOLO weights (about 50 MB for the default model).
 
-What happens, in order:
+2. **From the command line:**
 
-1. **Calibrate** (`calibrate()` in `pipeline.py`). The first frame opens. You click the four corners of one penalty area. `landmarks()` in `geometry.py` knows those corners in metres on a 105 x 68 pitch.
-2. **Homography** (`homography_dlt`). Four pixel/metre pairs give a 3x3 matrix that converts any pixel on the grass into pitch metres. This is the key step: it turns "where in the picture" into "where on the pitch".
-3. **Detect + track** (YOLO with ByteTrack). For each processed frame YOLO draws a box around each person and ByteTrack gives each person a track id that persists across frames.
-4. **Foot point**. The bottom-centre of each box is the player's feet on the ground, so that is the point converted with the homography (not the box centre, which floats above the pitch).
-5. **Filter** (`on_pitch`). Points outside the pitch (crowd, bench, staff) are discarded.
-6. **Shirt colour** (`shirt_colour`). A patch of the upper body is sampled for each detection.
-7. **Teams** (`cluster_teams` in `trackdata.py`). The median colour per track is split into two groups with 2-means. The lowest track id is always team 0, so reruns give the same colours.
-8. **Save** (`build_tracking`, `save_tracking`). Writes `{fps, frames:[{t, players:[{id, team, x, y}]}]}`, the format the board reads.
+```powershell
+python -m tactics.video_tracker clip.mp4 --features circle --camera pan --start 12 --length 15 --out tracking.json
+```
 
-Limits: one fixed calibration, so the camera must not move or zoom; the ball is not tracked; ids can switch when players cross.
+   A window opens at `--start`; click the four spots it lists, in order. Then load `tracking.json` in the board with *Load tracking / video*.
+
+Options: `--features circle|halfway|leftbox|rightbox|corners` (which four spots you will click), `--camera pan|fixed`, `--model yolov8n.pt` (fastest) / `yolov8s.pt` / `yolov8m.pt` (finds the most small players, default), `--fps 10`. On a laptop CPU expect roughly 2 seconds per sampled frame with the default model (a 15 second clip at 10 per second is a few minutes); a graphics card is much faster. Use `yolov8n.pt` for a quick look.
+
+**What happens, in order** (code in `tactics/video_tracker.py` and `tactics/tracker.py`)
+
+1. **Calibrate.** You click four known pitch spots in the first frame. `geometry.FEATURES` knows where each is in metres on a 105 x 68 pitch. `homography_dlt` turns the four pairs into a 3x3 matrix that converts any pixel on the grass into pitch metres. This step is what turns "where in the picture" into "where on the pitch".
+2. **Detect.** Each sampled frame goes through YOLO (small frames are enlarged first so small players have enough pixels). It returns person boxes and ball boxes with a confidence.
+3. **Foot point.** The bottom-centre of each person box is where the feet touch the ground, so that point (not the box centre) is converted to metres. People outside the pitch (crowd, staff, bench) are dropped, as are boxes whose feet are cut off by the bottom of the frame.
+4. **Follow the camera.** Corner features on the grass and lines (not on people) are tracked from one frame to the next with optical flow; a robust fit (RANSAC) gives the camera's movement as a homography. Chaining those matrices keeps the first calibration valid while the camera pans, tilts and zooms. If the features cannot be matched (a camera cut) the run stops and tells you the time.
+5. **Kit colour.** From the torso of each box: pixels like the surrounding grass, skin and very dark pixels are removed, and the saturated middle of what remains is the kit colour.
+6. **Follow people** (`tactics.tracker`). Each detection is joined to a track by position (with a speed limit and a short prediction) AND colour, so identities hold. Short misses are filled in, tracks are lightly smoothed, and a player is dropped only about half a second after they were last seen (not at all if they walked out of the frame).
+7. **Teams, keepers, referees.** Track colours are grouped into three. The two biggest groups are the teams. A small group far from both is the referee (left out) or a goalkeeper (kept, given to the team defending the nearest goal).
+8. **Save.** Writes `{fps, frames:[{t, players:[{id, team, x, y}], ball}], kits}`. The board reads it, sets the kit colours, and shows how many are in view.
+
+**What was checked.** On a real frame from a game broadcast (your screenshot) YOLO found about 20 people, the colour method far fewer. I then made a clip that pans and zooms (25 %) across that frame and ran the whole pipeline: the people who stand still stayed within a few centimetres of the same pitch position for almost all tracks, the referee was separated from the teams, and the two kit colours were found. That checks the camera following and the detection. It is **not** a measured accuracy: that needs hand-marked frames from real footage (section 4).
 
 ---
 
 ## 3. Which should I use?
 
-- **Fixed camera, real match, for the report:** B, then evaluate it (section 4).
-- **TV/game footage with a panning camera, or a quick demo:** A.
+- **Anything real, and for the report:** B (YOLO), then evaluate it (section 4).
+- **A quick look, or no install possible:** A.
 - Unsure: run both on the same 20 s clip and compare in the replay. Any difference is itself a finding.
 
 ---
