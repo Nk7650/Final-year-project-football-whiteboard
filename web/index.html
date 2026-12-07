@@ -116,6 +116,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:11px;letter-spacing:.
 #evList{font-size:12px;line-height:1.7}
 .modal{position:fixed;inset:0;background:rgba(10,2,6,.82);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal[hidden]{display:none}
+.vtrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12.5px}.vtrow select,.vtrow input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 .mbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:20px 24px}
 .mbox h2{margin:0 0 4px;font-size:20px}.mbox h4{margin:18px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .mbox p,.mbox li{font-size:13.5px;line-height:1.55;color:var(--text)}.mbox ul{margin:4px 0;padding-left:20px}
@@ -488,15 +489,23 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 <li><b>End match</b> opens the full-time screen: score, goals, the best player based on the data, team stats, and a fans' vote you can run by tapping Vote on each player.</li></ul>
 <h4>Keyboard shortcuts</h4><p><kbd>V</kbd> move, <kbd>R</kbd> run, <kbd>P</kbd> pass, <kbd>H</kbd> shot, <kbd>B</kbd> curve, <kbd>Z</kbd> zone, <kbd>S</kbd> spotlight, <kbd>T</kbd> text, <kbd>E</kbd> erase, <kbd>C</kbd> camera, <kbd>[</kbd> <kbd>]</kbd> speed, <kbd>?</kbd> this help.</p>
 </div></div>
-<div class="modal" id="vtDlg" hidden role="dialog" aria-modal="true" aria-labelledby="vtTitle"><div class="mbox" style="max-width:760px">
+<div class="modal" id="vtDlg" hidden role="dialog" aria-modal="true" aria-labelledby="vtTitle"><div class="mbox" style="max-width:800px">
   <h2 id="vtTitle">Track players from this video</h2>
-  <p style="margin:2px 0 8px;color:var(--muted)">Experimental. Works best on a fixed, wide camera. It has only been checked on a synthetic clip, so treat the output as a rough draft and not as measured data.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <label>Landmarks <select id="vtSet"><option value="pitch">Whole pitch, 4 corners</option><option value="left">Left penalty area</option><option value="right">Right penalty area</option></select></label>
+  <p style="margin:2px 0 8px;color:var(--muted)">Experimental. It finds players by shirt colour against the grass, follows camera pans, and looks for the ball. It has only been checked on a synthetic clip, so check the result against your video.</p>
+  <div class="vtrow">
+    <label>Camera <select id="vtCam"><option value="pan">Moves / pans (TV broadcast)</option><option value="fixed">Fixed (tripod / high)</option></select></label>
     <label>Start (s) <input id="vtStart" type="number" min="0" value="0" style="width:64px"></label>
     <label>Length (s) <input id="vtLen" type="number" min="2" max="120" value="20" style="width:64px"></label>
-    <button class="hbtn" id="vtReset">Clear points</button>
+    <label>Ignore top % <input id="vtTop" type="number" min="0" max="40" value="12" style="width:56px"></label>
   </div>
+  <div class="vtrow">
+    <label>Calibration points <select id="vtSet"><option value="custom">Pick pitch features I can see</option><option value="pitch">Whole pitch, 4 corners</option><option value="left">Left penalty area</option><option value="right">Right penalty area</option></select></label>
+    <button class="hbtn" id="vtReset">Clear clicks</button>
+  </div>
+  <div class="vtrow" id="vtCustom"></div>
+  <details style="margin-bottom:8px;font-size:12.5px"><summary style="cursor:pointer;color:var(--accent)">How to use this and what it can't do</summary>
+    <ol><li>Pick <b>Camera</b>: moves (TV) or fixed.</li><li>Choose the four pitch features you can see (default: centre circle) and click them on the frame, in order.</li><li>Set start and length (10 to 20 s is plenty) and press Start tracking.</li><li>Compare the replay with the video. Swap teams / Flip sides if needed.</li></ol>
+    <p>It follows left/right/up/down pans, not zoom or camera cuts. Only players in view appear. Keepers and referees can land in the wrong team. The ball is best-effort. Full guide: docs/TRACKING_GUIDE.md. For fixed-camera match video the Python pipeline (YOLO) is the stronger option.</p></details>
   <div id="vtStep" style="font-size:13px;margin-bottom:6px"></div>
   <canvas id="vtCv" style="width:100%;border:1px solid var(--line);border-radius:8px;cursor:crosshair;background:#000"></canvas>
   <div id="vtBar" style="height:6px;background:var(--panel2);border-radius:4px;margin:10px 0;overflow:hidden"><div id="vtFill" style="height:100%;width:0;background:var(--accent)"></div></div>
@@ -1332,19 +1341,27 @@ function showVideo(f) {
 }
 /* ---- in-browser video tracking (experimental) ---- */
 const vt = { pts: [], cancel: { v: false }, busy: false };
+const VT_DEFAULT = ["Centre circle: top", "Centre circle: right", "Centre circle: bottom", "Centre circle: left"];
+(function buildCustom() {
+  const names = Object.keys(VT.FEATURES), box = $("vtCustom");
+  for (let i = 0; i < 4; i++) { const l = document.createElement("label"), sel = document.createElement("select"); sel.className = "vtpt";
+    names.forEach(n => { const o = document.createElement("option"); o.textContent = n; sel.append(o); }); sel.value = VT_DEFAULT[i]; sel.onchange = () => { vt.pts = []; vtDraw(); };
+    l.textContent = "Click " + (i + 1) + " = "; l.append(sel); box.append(l); }
+})();
+const vtNames = () => $("vtSet").value === "custom" ? [...document.querySelectorAll(".vtpt")].map(s => s.value) : VT.LANDMARKS[$("vtSet").value].names;
 function vtDraw() {
-  const cv = $("vtCv"), c = cv.getContext("2d"), set = VT.LANDMARKS[$("vtSet").value];
+  const cv = $("vtCv"), c = cv.getContext("2d"); $("vtCustom").hidden = $("vtSet").value !== "custom";
   c.drawImage(vid, 0, 0, cv.width, cv.height);
-  vt.pts.forEach((p, i) => { const x = p[0] * cv.width / vid.videoWidth, y = p[1] * cv.height / vid.videoHeight; c.fillStyle = "#ff2a55"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "bold 14px sans-serif"; c.fillText(i + 1, x + 9, y - 7); });
-  const n = vt.pts.length;
-  $("vtStep").textContent = n < 4 ? "Click point " + (n + 1) + " of 4: " + set.names[n] : "All four points set. Choose a start and length, then press Start tracking.";
-  $("vtGo").disabled = n < 4 || vt.busy;
+  vt.pts.forEach((p, i) => { const x = p[0] * cv.width / vid.videoWidth, y = p[1] * cv.height / vid.videoHeight; c.fillStyle = "#ff2a55"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "bold 15px sans-serif"; c.fillText(i + 1, x + 9, y - 7); });
+  const n = vt.pts.length, names = vtNames(), dup = new Set(names).size < 4 && $("vtSet").value === "custom";
+  $("vtStep").textContent = dup ? "Pick four different pitch features above." : n < 4 ? "Click point " + (n + 1) + " of 4 on the video: " + names[n] : "All four points set. Choose camera, start and length, then press Start tracking.";
+  $("vtGo").disabled = n < 4 || vt.busy || dup;
 }
+async function vtShowFrame() { vt.pts = []; vid.currentTime = Math.max(0, +$("vtStart").value || 0); await new Promise(r => vid.addEventListener("seeked", r, { once: true })); vtDraw(); }
 async function openVT() {
   if (!vid.videoWidth) { toast("Could not read that video"); return; }
-  const cv = $("vtCv"); cv.width = 960; cv.height = Math.round(960 * vid.videoHeight / vid.videoWidth);
-  vt.pts = []; vt.busy = false; $("vtFill").style.width = "0"; $("vtMsg").textContent = ""; $("vtDlg").hidden = false;
-  vid.currentTime = Math.min(1, vid.duration / 2 || 0); await new Promise(r => vid.addEventListener("seeked", r, { once: true })); vtDraw();
+  const cv = $("vtCv"); cv.width = 1280; cv.height = Math.round(1280 * vid.videoHeight / vid.videoWidth);
+  vt.busy = false; $("vtFill").style.width = "0"; $("vtMsg").textContent = ""; $("vtDlg").hidden = false; await vtShowFrame();
 }
 $("vtCv").onclick = e => {
   if (vt.pts.length >= 4 || vt.busy) return; const r = e.target.getBoundingClientRect();
@@ -1352,15 +1369,19 @@ $("vtCv").onclick = e => {
 };
 $("vtReset").onclick = () => { vt.pts = []; vtDraw(); };
 $("vtSet").onchange = () => { vt.pts = []; vtDraw(); };
+$("vtStart").onchange = vtShowFrame;
 $("vtCancel").onclick = () => { vt.cancel.v = true; $("vtDlg").hidden = true; };
 $("vtGo").onclick = async () => {
   vt.busy = true; vt.cancel = { v: false }; $("vtGo").disabled = true; $("vtMsg").textContent = "";
   try {
-    const d = await VT.run(vid, vt.pts, { set: $("vtSet").value, start: +$("vtStart").value || 0, length: +$("vtLen").value || 20, cancel: vt.cancel,
+    const custom = $("vtSet").value === "custom", cam = $("vtCam").value;
+    const d = await VT.run(vid, vt.pts, { set: custom ? "pitch" : $("vtSet").value, points: custom ? vtNames() : null, camera: cam, detector: "colour", ignoreTop: (+$("vtTop").value || 0) / 100,
+      start: +$("vtStart").value || 0, length: +$("vtLen").value || 20, cancel: vt.cancel,
       onProgress: (p, m) => { $("vtFill").style.width = Math.round(p * 100) + "%"; $("vtMsg").textContent = m; } });
     $("vtFill").style.width = "100%"; useTrack(d); $("vtDlg").hidden = true;
-    const t = d.stats.tracks; toast("Tracked " + t[0] + " + " + t[1] + " players (experimental)");
-    $("hint").textContent = "Tracked from video in your browser. Experimental: check it against the clip. Use Swap teams / Flip sides if needed."; sync(); draw();
+    const st = d.stats; toast("Tracked " + st.tracks[0] + " + " + st.tracks[1] + " players, ball in " + st.ballFrames + " frames (experimental)");
+    $("hint").textContent = "Tracked in your browser. Experimental: only players visible in the camera view are shown. Use Swap teams / Flip sides if needed."
+      + (st.weakCameraFrames > 3 ? " Camera motion was hard to follow in " + st.weakCameraFrames + " frames, so positions there may drift." : ""); sync(); draw();
   } catch (err) { $("vtMsg").textContent = "Could not track: " + err.message; }
   vt.busy = false; vtDraw();
 };

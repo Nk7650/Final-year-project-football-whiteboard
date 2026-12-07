@@ -79,7 +79,7 @@ pip install -r requirements.txt
 python -m tactics.compare data/sample-plan.json data/sample-tracking.json --team 0 --metric back_line --threshold 4 --min-duration 1.5
 ```
 
-**Video only, in the browser:** choose a fixed-camera MP4 in *Load tracking / video*, click four pitch points (corners or a penalty area), press *Start tracking*. It builds the same tracking data as the Python pipeline, in your browser, with no upload. Players standing still for most of the clip can be missed and the ball is not tracked. Experimental.
+**Video only, in the browser:** choose an MP4 (fixed or panning camera) in *Load tracking / video*, click four pitch features you can see (centre circle, box corners, spots, pitch corners), press *Start tracking*. It builds the same tracking data as the Python pipeline, in your browser, with no upload. Players standing still for most of the clip can be missed and the ball is not tracked. Experimental. It also follows camera pans and tries to find the ball. Full guide to both methods, and how the Python pipeline works step by step: [docs/TRACKING_GUIDE.md](docs/TRACKING_GUIDE.md).
 
 **Video to tracking** (only with footage you are allowed to use; see [docs/ETHICS.md](docs/ETHICS.md)):
 
