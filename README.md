@@ -94,6 +94,8 @@ python -m tactics.export tracking.json        # readable .txt and .csv for the r
 python -m tactics.evaluate tracking.json ground_truth.json --gate 2.0 --json results.json
 ```
 
+**Page layout:** drag the tab icons to reorder them, press *Dock* to move the tab bar to a slim icon rail on the side, press the pop-out button on any card to float it (drag the title, resize from the corner), and press **?** on a card for a short guide. Choices are remembered in the browser.
+
 ## Tests
 
 ```powershell

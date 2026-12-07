@@ -132,6 +132,26 @@ details summary{cursor:pointer;color:var(--mute);font-size:11px;letter-spacing:.
 .mbox p,.mbox li{font-size:13.5px;line-height:1.55;color:var(--text)}.mbox ul{margin:4px 0;padding-left:20px}
 .mbox kbd{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
 .mtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+/* ---- layout: side dock, pop-out panels, help tips ---- */
+#tabbar button[draggable=true]{cursor:grab}#tabbar button.dragging{opacity:.4}
+#tabbar #dockBtn{width:46px;padding:7px 2px;flex:none}
+body.dock-side #tabbar{left:auto;right:10px;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;padding:6px}
+body.dock-side #tabbar button{width:46px;height:46px;padding:0;justify-content:center;font-size:0;gap:0}
+body.dock-side #tabbar button svg{width:24px;height:24px}
+body.dock-side #tabbar #dockBtn{width:46px;height:30px}
+body.dock-side #tabbar button .dot{right:6px;top:6px}
+body.dock-side main{padding-right:78px}
+body.dock-side #tabbar .ind{left:6px;right:6px;top:0;width:auto}
+.card h3>span:not(.ctools){margin-left:8px}
+.ctools{margin-left:auto;display:inline-flex;gap:4px;flex:none}
+.ctools button{width:22px;height:22px;padding:0;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--mute);font-size:12px;line-height:1;display:inline-grid;place-items:center}
+.ctools button:hover{color:#fff;border-color:var(--accent)}
+.card.float{display:block!important;position:fixed;z-index:45;width:340px;max-height:72vh;overflow:auto;resize:both;min-width:260px;box-shadow:0 0 0 1px var(--accent),0 14px 40px rgba(0,0,0,.65),var(--glow);animation:none}
+.card.float[hidden]{display:none!important}.card.float h3{cursor:move;user-select:none}
+.present .card.float{display:none!important}
+#tipPop{position:fixed;z-index:70;max-width:300px;background:#12040a;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;box-shadow:var(--glow);display:none}
+#tipPop b{display:block;margin-bottom:4px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+#tipPop a{color:var(--accent);cursor:pointer;text-decoration:underline}
 /* ---- bottom tab bar ---- */
 #tabbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;gap:4px;padding:6px;border-radius:20px;background:rgba(18,4,10,.88);border:1px solid var(--accent);box-shadow:0 0 22px rgba(255,42,85,.45),0 10px 30px rgba(0,0,0,.6);backdrop-filter:blur(12px)}
 #tabbar button{width:64px;padding:7px 4px 5px;border:1px solid transparent;border-radius:14px;background:transparent;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;letter-spacing:.04em;position:relative}
@@ -462,7 +482,9 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
   <button data-tab="players" aria-label="Players and cards"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>Players</button>
   <button data-tab="analysis" aria-label="Heatmap and analysis"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analysis</button>
   <button data-tab="replay" aria-label="Replay and plan"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Replay<i class="dot"></i></button>
+  <button id="dockBtn" aria-label="Move the tab bar to the side or the bottom" title="Move tabs to the side / bottom"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Dock</button>
 </nav>
+<div id="tipPop" role="tooltip"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div class="modal" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="mbox">
@@ -498,6 +520,18 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 <li>When the ball crosses the goal line during a move, the board celebrates (GOAL banner, confetti, crowd roar) and updates the score. You can also press <b>+ Goal</b> on a player's profile or the + Home / + Away goal buttons. The Sound button turns the crowd on or off.</li>
 <li>In 3D, press <b>Follow</b> to choose the ball or any player for the camera to follow.</li>
 <li><b>End match</b> opens the full-time screen: score, goals, the best player based on the data, team stats, and a fans' vote you can run by tapping Vote on each player.</li></ul>
+<h4>11. Track a video (step by step)</h4><ul>
+<li>Open the <b>Replay</b> tab and press <b>Load tracking / video</b>, then choose an MP4. The tracker window opens.</li>
+<li><b>Step 1:</b> say whether the camera moves (TV) or stays still, and pick a start time and length (10 to 20 s is plenty).</li>
+<li><b>Step 2:</b> tap what you can see (centre circle, penalty box, corners...). The little pitch shows where the four spots are. Click them on the video in that order. The magnifier helps you click exactly.</li>
+<li><b>Step 3:</b> blue pitch lines appear on the video. If they sit on the white lines, press <b>Start tracking</b>. If not, drag the numbered dots until they do.</li>
+<li>When it finishes, the board copies the two kit colours, shows how many players are in view, and plays the replay beside the video. Use <b>Swap teams</b> or <b>Flip sides</b> if they are the wrong way round.</li>
+<li>It follows pans and slow zooms, leaves referees out and gives goalkeepers to the right team. It stops at a camera cut. It is experimental, so always check it against the video.</li></ul>
+<h4>12. Arrange the page</h4><ul>
+<li><b>Drag the tab icons</b> in the bar to change their order.</li>
+<li><b>Dock</b> (last icon in the bar) moves the tab bar to a slim icon rail on the right side, and back.</li>
+<li>Every card has a <b>?</b> button (what this card does) and a <b>pop-out</b> button. A popped-out card floats; drag its title to move it and drag the corner to resize. Press the button again to put it back.</li>
+<li>Click the active tab again to hide the side panel and give the pitch more room.</li></ul>
 <h4>Keyboard shortcuts</h4><p><kbd>V</kbd> move, <kbd>R</kbd> run, <kbd>P</kbd> pass, <kbd>H</kbd> shot, <kbd>B</kbd> curve, <kbd>Z</kbd> zone, <kbd>S</kbd> spotlight, <kbd>T</kbd> text, <kbd>E</kbd> erase, <kbd>C</kbd> camera, <kbd>[</kbd> <kbd>]</kbd> speed, <kbd>?</kbd> this help.</p>
 </div></div>
 <div class="modal" id="vtDlg" hidden role="dialog" aria-modal="true" aria-labelledby="vtTitle"><div class="mbox" style="max-width:860px">
@@ -2207,9 +2241,79 @@ $("sCsv").onclick = () => {
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("summary").hidden) $("summary").hidden = true; if (!$("followDlg").hidden) $("followDlg").hidden = true; } });
 
 /* ----- slick tab indicator ----- */
-function moveInd() { const on = document.querySelector("#tabbar button.on"), ind = document.querySelector("#tabbar .ind"); if (on && ind) { ind.style.width = on.offsetWidth + "px"; ind.style.transform = `translateX(${on.offsetLeft}px)`; } }
+function moveInd() {
+  const on = document.querySelector("#tabbar button.on"), ind = document.querySelector("#tabbar .ind"); if (!on || !ind) return;
+  if (document.body.classList.contains("dock-side")) { ind.style.width = ""; ind.style.height = on.offsetHeight + "px"; ind.style.bottom = "auto"; ind.style.transform = `translateY(${on.offsetTop}px)`; }
+  else { ind.style.height = ""; ind.style.bottom = ""; ind.style.width = on.offsetWidth + "px"; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
+}
 { const sw = switchTab; switchTab = function (n, t) { sw(n, t); moveInd(); document.querySelectorAll("aside>.card").forEach((c, i) => { c.style.animationDelay = Math.min(i, 5) * 45 + "ms"; }); }; window.switchTab = switchTab; }
 window.addEventListener("resize", moveInd); setTimeout(moveInd, 50);
+
+
+/* ===================== layout: reorder tabs, side dock, pop-out cards, card help ===================== */
+(function layout() {
+  const bar = $("tabbar"), LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } };
+  // 1. tab order
+  const tabs = () => [...bar.querySelectorAll("button[data-tab]")];
+  try { const ord = JSON.parse(LS("tl_tab_order") || "null"); if (Array.isArray(ord)) ord.forEach(n => { const b = bar.querySelector('button[data-tab="' + n + '"]'); if (b) bar.insertBefore(b, $("dockBtn")); }); } catch (_) {}
+  let dragging = null;
+  const saveOrder = () => LS("tl_tab_order", JSON.stringify(tabs().map(b => b.dataset.tab)));
+  tabs().forEach(b => {
+    b.draggable = true; b.title = (b.getAttribute("aria-label") || b.dataset.tab) + " (drag to reorder)";
+    b.addEventListener("dragstart", e => { dragging = b; b.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", b.dataset.tab); });
+    b.addEventListener("dragend", () => { b.classList.remove("dragging"); dragging = null; saveOrder(); moveInd(); });
+    b.addEventListener("dragover", e => { if (!dragging || dragging === b) return; e.preventDefault(); const r = b.getBoundingClientRect(), side = document.body.classList.contains("dock-side"), after = side ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2; bar.insertBefore(dragging, after ? b.nextSibling : b); moveInd(); });
+  });
+  window.tlMoveTab = (name, toIndex) => { const t = tabs(), b = t.find(x => x.dataset.tab === name); if (!b) return; const ref = t.filter(x => x !== b)[toIndex]; bar.insertBefore(b, ref || $("dockBtn")); saveOrder(); moveInd(); };   // used by tests
+  // 2. side dock
+  const setDock = side => { document.body.classList.toggle("dock-side", !!side); LS("tl_dock", side ? "side" : "bottom"); setTimeout(() => { moveInd(); if (S3.ok && mode3d) S3.resize(); else if (!mode3d) sizeAll(); }, 30); };
+  $("dockBtn").onclick = () => { const side = !document.body.classList.contains("dock-side"); setDock(side); toast(side ? "Tabs docked to the side. Press the bottom icon of the rail to move them back." : "Tabs back at the bottom."); };
+  if (LS("tl_dock") === "side") setDock(true);
+  // 3. per-card help + pop-out
+  const TIPS = {
+    "match": ["Match setup", "Pick team colours, names and formations. Tap a formation to preview it. 'Players per side' changes the team size. Drag players on the pitch to move them."],
+    "match clock": ["Match clock", "Start or pause the clock, add goals, set added time and jump to a minute. A goal plays the celebration and is saved for the end-of-match summary."],
+    "ball path": ["Ball path", "Choose who carries the ball and how it travels (pass, shot, curve, flight). The ball follows your keyframes."],
+    "set pieces": ["Set pieces", "Pick corner, free kick, throw-in or penalty and a side. It builds the keyframes for you; press Play to watch."],
+    "player profile": ["Player profile", "Click a player on the pitch, then edit name, number, skin, hair, boots and stats. A photo can be added."],
+    "match events": ["Match events", "Add yellow or red cards, goals and subs at the current minute. They feed the final summary."],
+    "heatmap": ["Heatmap", "Choose a player or the ball to see where they spent time, from your keyframes or from tracked video."],
+    "team shape": ["Team shape", "Width, depth and compactness for each team in metres, with the shape drawn on the pitch."],
+    "analysis layers": ["Analysis layers", "Switch on overlays: team shape, defensive line, offside line, space control and trails."],
+    "plan vs actual": ["Plan vs actual", "After you load tracking and a plan, this shows how far players drifted from the planned shape, in metres."],
+    "key moments": ["Key moments", "Moments where the back line drifted from the plan. Click one to jump there in the replay and the video."],
+    "replay": ["Replay", "Load a video (the tracker opens and guides you in three steps) or a tracking file. Swap teams / Flip sides fix the orientation. 'Demo match + plan' shows an example."],
+    "keyframes": ["Keyframes", "Each keyframe is a snapshot of the board. Add one, move the players, add another, then press Play to animate between them."]
+  };
+  const tip = $("tipPop"); let tipFor = null;
+  const hideTip = () => { tip.style.display = "none"; tipFor = null; };
+  document.addEventListener("click", e => { if (tipFor && !e.target.closest("#tipPop, .tipbtn")) hideTip(); });
+  let zTop = 46, floats = 0;
+  document.querySelectorAll(".card").forEach(card => {
+    const h = card.querySelector("h3"); if (!h) return;
+    const key = h.childNodes[0].textContent.trim().toLowerCase(), t = TIPS[key] || [h.childNodes[0].textContent.trim(), "Press the ? on any card for a short guide. The full tutorial is under Help / tutorial."];
+    const box = document.createElement("span"); box.className = "ctools";
+    const q = document.createElement("button"); q.className = "tipbtn"; q.textContent = "?"; q.title = "What does this card do?"; q.setAttribute("aria-label", "Help for " + t[0]);
+    const pop = document.createElement("button"); pop.className = "popbtn"; pop.textContent = "⧉"; pop.title = "Pop out (drag it anywhere). Press again to put it back."; pop.setAttribute("aria-label", "Pop out " + t[0]);
+    box.append(q, pop); h.append(box);
+    q.onclick = e => { e.stopPropagation(); if (tipFor === card) { hideTip(); return; } tipFor = card; tip.innerHTML = "<b>" + t[0] + "</b>" + t[1] + '<br><a id="tipMore">Full tutorial</a>'; tip.style.display = "block";
+      const r = q.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - 316, r.left - 250)) + "px"; tip.style.top = Math.min(innerHeight - 160, r.bottom + 8) + "px"; $("tipMore").onclick = () => { hideTip(); toggleHelp(true); }; };
+    let home = null;
+    pop.onclick = e => {
+      e.stopPropagation(); hideTip();
+      if (card.classList.contains("float")) { card.classList.remove("float"); card.style.left = card.style.top = card.style.width = card.style.height = ""; if (home) { home.replaceWith(card); home = null; } pop.classList.remove("on"); floats--; return; }
+      home = document.createComment("card-home"); card.replaceWith(home); document.body.append(card);
+      const r = home.parentNode ? { left: innerWidth - 380 } : { left: 100 }; card.classList.add("float"); card.style.left = Math.max(60, r.left - floats * 28) + "px"; card.style.top = 110 + floats * 34 + "px"; card.style.zIndex = ++zTop; pop.classList.add("on"); floats++;
+      toast("Popped out. Drag the title to move it, drag the corner to resize, press again to dock it.");
+    };
+    h.addEventListener("pointerdown", e => {
+      if (!card.classList.contains("float") || e.target.closest(".ctools")) return;
+      card.style.zIndex = ++zTop; const ox = e.clientX - card.offsetLeft, oy = e.clientY - card.offsetTop; h.setPointerCapture(e.pointerId);
+      const mv = ev => { card.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + "px"; card.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + "px"; };
+      const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); }; h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up);
+    });
+  });
+})();
 
 renderScore(); clockUI(); drawFvis();
 fillCarrier(); refreshBallCard(); fillProfile(); renderEv(); applySizeInit();

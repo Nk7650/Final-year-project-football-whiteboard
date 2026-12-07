@@ -316,3 +316,32 @@ def test_video_only_tracking(page, tmp_path, mode):
         assert any(int(k[3:5], 16) > 100 and int(k[1:3], 16) < 110 for k in kits)   # a green kit was recognised
     assert "In view" in page.inner_text("#onscreen")
     assert not page.errors
+
+
+def test_layout_tips_popout_reorder_dock(page):
+    page.click("#tabbar button[data-tab=analysis]")
+    page.locator("#heatCard .tipbtn").click()
+    assert "heatmap" in page.inner_text("#tipPop").lower()
+    page.mouse.click(5, 5)
+    # pop out: card floats, stays visible after switching tab, and goes home when pressed again
+    page.locator("#heatCard .popbtn").click()
+    page.click("#tabbar button[data-tab=players]")
+    assert page.is_visible("#heatCard") and page.evaluate("document.querySelector('#heatCard').classList.contains('float')")
+    box = page.locator("#heatCard h3").bounding_box()
+    page.mouse.move(box["x"] + 20, box["y"] + 8); page.mouse.down(); page.mouse.move(box["x"] - 200, box["y"] + 100, steps=4); page.mouse.up()
+    assert page.locator("#heatCard").bounding_box()["x"] < box["x"] - 100
+    page.locator("#heatCard .popbtn").click()
+    assert not page.evaluate("document.querySelector('#heatCard').classList.contains('float')")
+    assert page.evaluate("document.querySelector('#heatCard').parentElement.tagName") == "ASIDE"
+    # reorder tabs and persist
+    page.evaluate("tlMoveTab('replay', 0)")
+    assert page.evaluate("[...document.querySelectorAll('#tabbar button[data-tab]')].map(b=>b.dataset.tab)")[0] == "replay"
+    page.reload()
+    assert page.evaluate("[...document.querySelectorAll('#tabbar button[data-tab]')].map(b=>b.dataset.tab)")[0] == "replay"
+    # side dock
+    page.click("#dockBtn")
+    assert page.evaluate("document.body.classList.contains('dock-side')")
+    assert page.locator("#tabbar").bounding_box()["x"] > 1000
+    page.click("#dockBtn")
+    assert not page.evaluate("document.body.classList.contains('dock-side')")
+    assert not page.errors
