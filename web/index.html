@@ -479,7 +479,7 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 <h4>8. Analysis</h4><ul>
 <li><b>Heatmap</b>: tick Show heatmap and choose whose movement to show. <b>Analysis layers</b>: team shape, defensive line, offside line, space control, trails, ball paths, shot lines. The Team shape table gives width, depth and back-line height in metres.</li></ul>
 <h4>9. Replay, plans and files</h4><ul>
-<li><b>Load tracking / video</b> replays real tracking data. <b>Load plan overlay</b> compares it with a planned shape and flags key moments. <b>Export plan</b> saves your keyframes as a plan.</li>
+<li><b>Load tracking / video</b> replays real tracking data. Choosing a video alone opens the experimental tracker: click four pitch points, then Start tracking. <b>Load plan overlay</b> compares it with a planned shape and flags key moments. <b>Export plan</b> saves your keyframes as a plan.</li>
 <li><b>Save board</b> and <b>Load board</b> keep your work as a file. <b>Snapshot PNG</b> saves a picture. <b>Present</b> hides the editing panels for a clean view.</li></ul>
 <h4>10. Match clock, goals and the final whistle</h4><ul>
 <li>The <b>Match clock</b> (Match tab) runs 0 to 90 minutes with optional added time after each half. It pauses at half time and full time. Drag the slider to jump to any minute.</li>
@@ -487,6 +487,21 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 <li>In 3D, press <b>Follow</b> to choose the ball or any player for the camera to follow.</li>
 <li><b>End match</b> opens the full-time screen: score, goals, the best player based on the data, team stats, and a fans' vote you can run by tapping Vote on each player.</li></ul>
 <h4>Keyboard shortcuts</h4><p><kbd>V</kbd> move, <kbd>R</kbd> run, <kbd>P</kbd> pass, <kbd>H</kbd> shot, <kbd>B</kbd> curve, <kbd>Z</kbd> zone, <kbd>S</kbd> spotlight, <kbd>T</kbd> text, <kbd>E</kbd> erase, <kbd>C</kbd> camera, <kbd>[</kbd> <kbd>]</kbd> speed, <kbd>?</kbd> this help.</p>
+</div></div>
+<div class="modal" id="vtDlg" hidden role="dialog" aria-modal="true" aria-labelledby="vtTitle"><div class="mbox" style="max-width:760px">
+  <h2 id="vtTitle">Track players from this video</h2>
+  <p style="margin:2px 0 8px;color:var(--muted)">Experimental. Works best on a fixed, wide camera. It has only been checked on a synthetic clip, so treat the output as a rough draft and not as measured data.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <label>Landmarks <select id="vtSet"><option value="pitch">Whole pitch, 4 corners</option><option value="left">Left penalty area</option><option value="right">Right penalty area</option></select></label>
+    <label>Start (s) <input id="vtStart" type="number" min="0" value="0" style="width:64px"></label>
+    <label>Length (s) <input id="vtLen" type="number" min="2" max="120" value="20" style="width:64px"></label>
+    <button class="hbtn" id="vtReset">Clear points</button>
+  </div>
+  <div id="vtStep" style="font-size:13px;margin-bottom:6px"></div>
+  <canvas id="vtCv" style="width:100%;border:1px solid var(--line);border-radius:8px;cursor:crosshair;background:#000"></canvas>
+  <div id="vtBar" style="height:6px;background:var(--panel2);border-radius:4px;margin:10px 0;overflow:hidden"><div id="vtFill" style="height:100%;width:0;background:var(--accent)"></div></div>
+  <div id="vtMsg" style="font-size:12.5px;min-height:18px"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="hbtn" id="vtCancel">Close</button><button class="hbtn primary" id="vtGo" disabled>Start tracking</button></div>
 </div></div>
 <div class="modal" id="followDlg" hidden role="dialog" aria-modal="true" aria-labelledby="fTitle"><div class="mbox" style="max-width:560px">
 <div class="mtop"><div><h2 id="fTitle">What should the camera follow?</h2><p style="margin:0;color:var(--mute)">Pick the ball or any player.</p></div><button id="fClose" class="hbtn">Close</button></div>
@@ -502,6 +517,7 @@ aside[data-tab]>.card{animation-duration:.42s;animation-timing-function:cubic-be
 </div></div>
 <script src="vendor/three.min.js"></script>
 <script src="motion.js"></script>
+<script src="videotrack.js"></script>
 <script src="stage3d.js"></script>
 <script>
 const W = 105, H = 68, M = 7, GPX = 12;               // pitch metres, ground margin metres, ground pixels per metre
@@ -1311,8 +1327,43 @@ function syncVideo(seek) {
 function showVideo(f) {
   vid.src = URL.createObjectURL(f); vid.hidden = false; sizeAll();
   $("hint").textContent = track ? "Video loaded. It now plays in step with the tracking replay."
-    : "Video loaded. Run pipeline.py on this clip, then load the tracking.json it creates to replay it beside the video.";
+    : "Video loaded. Opening the tracker: click four pitch points to calibrate.";
+  if (!track) { if (vid.readyState >= 1) openVT(); else vid.addEventListener("loadedmetadata", openVT, { once: true }); }
 }
+/* ---- in-browser video tracking (experimental) ---- */
+const vt = { pts: [], cancel: { v: false }, busy: false };
+function vtDraw() {
+  const cv = $("vtCv"), c = cv.getContext("2d"), set = VT.LANDMARKS[$("vtSet").value];
+  c.drawImage(vid, 0, 0, cv.width, cv.height);
+  vt.pts.forEach((p, i) => { const x = p[0] * cv.width / vid.videoWidth, y = p[1] * cv.height / vid.videoHeight; c.fillStyle = "#ff2a55"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "bold 14px sans-serif"; c.fillText(i + 1, x + 9, y - 7); });
+  const n = vt.pts.length;
+  $("vtStep").textContent = n < 4 ? "Click point " + (n + 1) + " of 4: " + set.names[n] : "All four points set. Choose a start and length, then press Start tracking.";
+  $("vtGo").disabled = n < 4 || vt.busy;
+}
+async function openVT() {
+  if (!vid.videoWidth) { toast("Could not read that video"); return; }
+  const cv = $("vtCv"); cv.width = 960; cv.height = Math.round(960 * vid.videoHeight / vid.videoWidth);
+  vt.pts = []; vt.busy = false; $("vtFill").style.width = "0"; $("vtMsg").textContent = ""; $("vtDlg").hidden = false;
+  vid.currentTime = Math.min(1, vid.duration / 2 || 0); await new Promise(r => vid.addEventListener("seeked", r, { once: true })); vtDraw();
+}
+$("vtCv").onclick = e => {
+  if (vt.pts.length >= 4 || vt.busy) return; const r = e.target.getBoundingClientRect();
+  vt.pts.push([(e.clientX - r.left) / r.width * vid.videoWidth, (e.clientY - r.top) / r.height * vid.videoHeight]); vtDraw();
+};
+$("vtReset").onclick = () => { vt.pts = []; vtDraw(); };
+$("vtSet").onchange = () => { vt.pts = []; vtDraw(); };
+$("vtCancel").onclick = () => { vt.cancel.v = true; $("vtDlg").hidden = true; };
+$("vtGo").onclick = async () => {
+  vt.busy = true; vt.cancel = { v: false }; $("vtGo").disabled = true; $("vtMsg").textContent = "";
+  try {
+    const d = await VT.run(vid, vt.pts, { set: $("vtSet").value, start: +$("vtStart").value || 0, length: +$("vtLen").value || 20, cancel: vt.cancel,
+      onProgress: (p, m) => { $("vtFill").style.width = Math.round(p * 100) + "%"; $("vtMsg").textContent = m; } });
+    $("vtFill").style.width = "100%"; useTrack(d); $("vtDlg").hidden = true;
+    const t = d.stats.tracks; toast("Tracked " + t[0] + " + " + t[1] + " players (experimental)");
+    $("hint").textContent = "Tracked from video in your browser. Experimental: check it against the clip. Use Swap teams / Flip sides if needed."; sync(); draw();
+  } catch (err) { $("vtMsg").textContent = "Could not track: " + err.message; }
+  vt.busy = false; vtDraw();
+};
 function tick(ts) {
   if (!playing) return;
   const dt = Math.max(0, (ts - lastTs) / 1000) * speed(); lastTs = ts;

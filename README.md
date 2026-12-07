@@ -55,6 +55,7 @@ Amateur and university teams plan tactics on whiteboards and review matches by r
 | Key-moment flags with evidence sentences (`tactics.compare`) | Done, unit-tested |
 | Tracking accuracy evaluator (`tactics.evaluate`) | Done, unit-tested |
 | Video pipeline (YOLO + ByteTrack, homography, kit-colour teams) | Written; **not yet validated on real footage** |
+| In-browser video tracker (`web/videotrack.js`: 4-click calibration, background subtraction, colour teams) | Experimental; tested on a **synthetic clip only**, not on real footage |
 | Annotation helper for ground truth | Not started (next priority) |
 | Expert validation and usability study | Waiting on ethics approval |
 
@@ -77,6 +78,8 @@ pip install -r requirements.txt
 ```powershell
 python -m tactics.compare data/sample-plan.json data/sample-tracking.json --team 0 --metric back_line --threshold 4 --min-duration 1.5
 ```
+
+**Video only, in the browser:** choose a fixed-camera MP4 in *Load tracking / video*, click four pitch points (corners or a penalty area), press *Start tracking*. It builds the same tracking data as the Python pipeline, in your browser, with no upload. Players standing still for most of the clip can be missed and the ball is not tracked. Experimental.
 
 **Video to tracking** (only with footage you are allowed to use; see [docs/ETHICS.md](docs/ETHICS.md)):
 

@@ -268,3 +268,33 @@ def test_follow_picker_and_formation_preview(page):
     assert page.is_visible("#followDlg") and page.locator("#fList button").count() == 22
     page.click("#fBall")
     assert page.evaluate("followT.kind") == "ball" and not page.errors
+
+
+def test_video_only_tracking(page, tmp_path):
+    """Load a synthetic video only; the in-browser tracker should produce two teams and stay near ground truth."""
+    import json
+    import subprocess
+    import sys
+    pytest.importorskip("cv2")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg needed to make the clip")
+    subprocess.run([sys.executable, str(ROOT / "tests" / "make_synthetic_clip.py"), str(tmp_path)], check=True)
+    gt = json.loads((tmp_path / "gt.json").read_text())
+    page.set_input_files("#file", str(tmp_path / "syn.mp4"))
+    page.wait_for_selector("#vtDlg:not([hidden])", timeout=20000)
+    page.wait_for_timeout(500)
+    box = page.locator("#vtCv").bounding_box()
+    for x, y in gt["corners"]:
+        page.mouse.click(box["x"] + x / 640 * box["width"], box["y"] + y / 360 * box["height"])
+    page.click("#vtGo")
+    page.wait_for_function("document.querySelector('#vtDlg').hidden", timeout=120000)
+    tr = page.evaluate("track")
+    assert tr["stats"]["tracks"][0] >= 8 and tr["stats"]["tracks"][1] >= 8
+    errs = []
+    for f in tr["frames"]:
+        g = gt["gt"][round(f["t"] * gt["fps"])]
+        for p in f["players"]:
+            errs.append(min(((a - p["x"]) ** 2 + (b - p["y"]) ** 2) ** .5 for a, b in g))
+    errs.sort()
+    assert errs[len(errs) // 2] < 1.5          # synthetic clip only: says nothing about real footage
+    assert not page.errors
