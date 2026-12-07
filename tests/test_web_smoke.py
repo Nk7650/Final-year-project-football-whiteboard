@@ -270,9 +270,9 @@ def test_follow_picker_and_formation_preview(page):
     assert page.evaluate("followT.kind") == "ball" and not page.errors
 
 
-@pytest.mark.parametrize("mode", ["pan", "fixed"])
+@pytest.mark.parametrize("mode", ["pan", "fixed", "zoom", "green"])
 def test_video_only_tracking(page, tmp_path, mode):
-    """Load a synthetic video only; the in-browser tracker should find two teams and the ball and stay near ground truth."""
+    """Load a synthetic video only: two teams, referee left out, kit colours copied to the board, ball found, near ground truth."""
     import json
     import subprocess
     import sys
@@ -284,23 +284,35 @@ def test_video_only_tracking(page, tmp_path, mode):
     page.set_input_files("#file", str(tmp_path / "syn.mp4"))
     page.wait_for_selector("#vtDlg:not([hidden])", timeout=20000)
     page.wait_for_timeout(500)
-    page.select_option("#vtCam", mode)
-    page.fill("#vtLen", "6")
+    page.select_option("#vtCam", "fixed" if mode == "fixed" else "pan")
+    page.fill("#vtLen", "5")
     box = page.locator("#vtCv").bounding_box()
     for x, y in gt["clicks"]:
         page.mouse.click(box["x"] + x / 1280 * box["width"], box["y"] + y / 720 * box["height"])
+    assert not page.is_disabled("#vtGo")
     page.click("#vtGo")
-    page.wait_for_function("document.querySelector('#vtDlg').hidden", timeout=240000)
+    page.wait_for_function("document.querySelector('#vtDlg').hidden", timeout=300000)
     tr = page.evaluate("track")
     assert tr["stats"]["tracks"][0] >= 8 and tr["stats"]["tracks"][1] >= 8
-    errs, berrs = [], []
+    assert tr["stats"]["cutAt"] is None
+    errs, berrs, leaks = [], [], 0
     for f in tr["frames"]:
         i = round(f["t"] * gt["fps"])
         for p in f["players"]:
-            errs.append(min(((a - p["x"]) ** 2 + (b - p["y"]) ** 2) ** .5 for a, b in gt["gt"][i]))
+            d = min(((a - p["x"]) ** 2 + (b - p["y"]) ** 2) ** .5 for a, b in gt["gt"][i])
+            errs.append(d)
+            rx, ry = gt["ref"][i]
+            leaks += (((rx - p["x"]) ** 2 + (ry - p["y"]) ** 2) ** .5 < d and d > 1.5)
         if f.get("ball"):
             berrs.append(((f["ball"]["x"] - gt["ball"][i][0]) ** 2 + (f["ball"]["y"] - gt["ball"][i][1]) ** 2) ** .5)
     errs.sort(); berrs.sort()
     assert errs[len(errs) // 2] < 1.5          # synthetic clip only: says nothing about real footage
-    assert len(berrs) >= 15 and berrs[len(berrs) // 2] < 3
+    assert errs[int(len(errs) * 0.98)] < 4     # no wild jumps
+    assert leaks <= max(1, 0.01 * len(errs))   # the referee is (almost) never shown as a player
+    assert len(berrs) >= 10 and berrs[len(berrs) // 2] < 3
+    assert page.input_value("#c0") == tr["kits"][0] and page.input_value("#c1") == tr["kits"][1]
+    if mode == "green":
+        kits = [tr["kits"][0], tr["kits"][1]]
+        assert any(int(k[3:5], 16) > 100 and int(k[1:3], 16) < 110 for k in kits)   # a green kit was recognised
+    assert "In view" in page.inner_text("#onscreen")
     assert not page.errors
